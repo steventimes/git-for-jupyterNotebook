@@ -45,6 +45,8 @@ Undo 恢复到基准内容后，标记自动消失。
 - **Jupyter Notebook Git Marks: Toggle**，开关标记。
 - **Jupyter Notebook Git Marks: Refresh**，手动刷新。
 - **Jupyter Notebook Git Marks: Show Diagnostics**，查看诊断。
+- **Jupyter Notebook Git Marks: Show Deleted Cells**，只读预览所选基准中已确认整格删除的源码。
+  Cell 匹配未完成时，空态或选择框会说明仍有删除待判定，已确认项仍可预览。行级差分受限不会让整格匹配变成未完成。
 - **Jupyter Notebook Git Marks: Previous Changed Cell** / **Next Changed Cell**，跳到上一个／下一个变更 Cell。
 
 导航按当前基准定位并显示已确认新增、修改或移动的 Cell，走到首尾会循环。分析中或基准不可用时需等状态恢复后重试；身份不明确的 Cell 会跳过，整 Cell 删除没有可跳转的位置。

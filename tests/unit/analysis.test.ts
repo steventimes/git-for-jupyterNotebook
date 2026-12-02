@@ -11,6 +11,18 @@ test('a size-limited live cell is never represented as deleted or unchanged sour
   assert.deepEqual(result?.cells[0]?.diff.changes, []);
   assert.deepEqual(result?.alignment?.deleted, []);
 });
+test('a line-diff limit does not make complete whole-cell matching incomplete', async () => {
+  const baseline: Baseline = { kind: 'ready', revision: 'line-limit', path: 'test.ipynb', cells: [
+    { kind: 'code', id: 'stable-cell', source: 'before' },
+  ] };
+  const result = await new Analyzer().analyze(baseline, [
+    { kind: 'code', id: 'stable-cell', source: 'line\n'.repeat(20_000) },
+  ]);
+  assert.equal(result?.state, 'incomplete');
+  assert.equal(result?.cells[0]?.diff.reason, 'Cell size limit');
+  assert.equal(result?.alignment?.complete, true);
+  assert.deepEqual(result?.alignment?.deleted, []);
+});
 test('only changed sources are recomputed and a removed cell is a notebook-level deletion', async () => {
   const analyzer = new Analyzer();
   const cells = [{ kind: 'code' as const, source: 'changed', id: 'a', session: 'uri' }];

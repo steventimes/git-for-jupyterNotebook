@@ -89,3 +89,33 @@ test('an unevaluated expensive competitor prevents similarity admission', () => 
   assert.equal(result.pairs.length, 0);
   assert.equal(result.complete, false);
 });
+
+
+test('isolated source growth between reliable anchors keeps content-based identity', () => {
+  const header = 'def project_features(input_tensor):';
+  const comment = '# This original source line describes the features retained by the implementation';
+  const original = header + '\n' + comment + '\n';
+  const expanded = original + Array.from({ length: 12 }, (_, i) => `    value_${i} = transform(input_tensor)`).join('\n');
+  const base = [c('unique before anchor'), c(original), c('unique after anchor')];
+  const current = [c('unique before anchor'), c(expanded), c('unique after anchor')];
+  const aligned = alignCells(base, current);
+  assert.equal(aligned.complete, true);
+  assert.equal(aligned.pairs.find(pair => pair.current === 1)?.base, 1);
+  // Neither a sole positional candidate nor the same text without both anchors suffices.
+  const unrelated = alignCells(base, [current[0]!, c('completely unrelated replacement'), current[2]!]);
+  assert.deepEqual(unrelated.uncertainCurrent, [1]);
+  assert.equal(alignCells([c(original)], [c(expanded)]).complete, false);
+  const duplicate = alignCells([base[0]!, c(original), c(original), base[2]!],
+    [current[0]!, c(expanded), c(expanded), current[2]!]);
+  assert.deepEqual(duplicate.uncertainCurrent, [1, 2]);
+});
+
+test('a comment-only scaffold retains its identity when code is added between exact neighbours', () => {
+  const source = '# Compute the weighted feature representation for each input item.\n' +
+    '# Then combine the projected values using the normalized attention weights.\n';
+  const base = [c('left unique note'), c(source), c('right unique note')];
+  const current = [base[0]!, c(source + 'result = transform(values)\n'.repeat(20)), base[2]!];
+  const result = alignCells(base, current);
+  assert.equal(result.complete, true);
+  assert.equal(result.pairs.find(pair => pair.current === 1)?.base, 1);
+});

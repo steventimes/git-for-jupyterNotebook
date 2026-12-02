@@ -2,7 +2,7 @@
   "name": "notebook-git-gutter",
   "displayName": "Jupyter Notebook Git Marks",
   "description": "Live Git change markers in VS Code's native Jupyter Notebook cells.",
-  "version": "0.1.7",
+  "version": "0.1.8",
   "publisher": "StevenYang0316-5274",
   "license": "SEE LICENSE IN LICENSE",
   "repository": {
@@ -60,6 +60,10 @@
   },
   "contributes": {
     "commands": [
+      {
+        "command": "notebookGitGutter.showDeletedCells",
+        "title": "Jupyter Notebook Git Marks: Show Deleted Cells"
+      },
       {
         "command": "notebookGitGutter.toggle",
         "title": "Jupyter Notebook Git Marks: Toggle"

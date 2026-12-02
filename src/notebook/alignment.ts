@@ -118,7 +118,11 @@ export function alignCells(base: readonly SourceCell[], current: readonly Source
     };
     const baseLines = new Map(bs.map(b => [b, sourceLines(base[b]!.source)]));
     const currentLines = new Map(cs.map(c => [c, sourceLines(current[c]!.source)]));
-    const lineScores: { b: number; c: number; score: number }[] = [];
+    const lineScores: { b: number; c: number; score: number; anchored: boolean }[] = [];
+    // An isolated edit between two reliable neighbours can grow substantially.
+    // Preserve content evidence rather than treating the same cell ordinal as identity.
+    const isolated = bs.length === 1 && cs.length === 1 && k > 1 && k < residualBounds.length - 1 &&
+      [residualAnchors[k - 2]!, residualAnchors[k - 1]!].every(anchor => ['id', 'session', 'exact'].includes(anchor.reason));
     let linesEvaluated = true;
     for (const b of bs) for (const c of cs) {
       if (!compatible(b, c)) continue;
@@ -129,10 +133,12 @@ export function alignCells(base: readonly SourceCell[], current: readonly Source
         const common = Math.min(count, after.counts.get(line) ?? 0);
         if (common) { shared += common * line.length; distinct++; }
       }
-      lineScores.push({ b, c, score: distinct >= 2 ? 2 * shared / (before.size + after.size) : 0 });
+      const anchored = isolated && distinct >= 2 && shared >= 80 &&
+        shared / Math.min(before.size, after.size) >= 0.5;
+      lineScores.push({ b, c, score: distinct >= 2 ? 2 * shared / (before.size + after.size) : 0, anchored });
     }
     if (linesEvaluated) for (const candidate of lineScores) {
-      if (candidate.score < 0.6) continue;
+      if (!candidate.anchored && candidate.score < 0.6) continue;
       if (lineScores.some(rival => rival !== candidate && (rival.b === candidate.b || rival.c === candidate.c) && rival.score > candidate.score - 0.15)) continue;
       match(candidate.b, candidate.c, 'similarity');
     }

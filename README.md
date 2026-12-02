@@ -45,6 +45,10 @@ The Command Palette provides:
 - **Jupyter Notebook Git Marks: Toggle**
 - **Jupyter Notebook Git Marks: Refresh**
 - **Jupyter Notebook Git Marks: Show Diagnostics**
+- **Jupyter Notebook Git Marks: Show Deleted Cells** opens a read-only source preview for confirmed
+  whole-cell deletions in the selected baseline. If cell matching is incomplete, the empty state or
+  picker explains that other deletions may remain undetermined. Confirmed deletions stay available.
+  A line-diff limit does not make whole-cell matching incomplete.
 - **Jupyter Notebook Git Marks: Previous Changed Cell** / **Next Changed Cell**
 
 Navigation selects and reveals confirmed added, modified, or moved cells for the selected baseline, wrapping at either end. While analysis is pending or unavailable, retry when the status is ready. Ambiguous cells are skipped; deleted whole cells have no destination.

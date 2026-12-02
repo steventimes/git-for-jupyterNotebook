@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.8
+
+- Prevent a stale deleted-cell preview from clearing a newer preview, and explain when other deletions remain undetermined.
+- Recognize legacy Colab metadata IDs when matching Git baselines with live notebook cells.
+- Match an expanded cell between reliable neighbours when sufficient original source lines are preserved.
+
 ## 0.1.7
 
 - Packaging-only version update; source matching and gutter behavior are unchanged from 0.1.6.

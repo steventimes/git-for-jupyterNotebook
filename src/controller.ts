@@ -1,10 +1,11 @@
 import * as vscode from 'vscode';
 import { Analyzer, Analysis, CellSnapshot, Generation } from './notebook/analysis';
 import { ChangeDetails } from './ui/details';
+import { DeletedCells } from './ui/deletedCells';
 import { GitBaselines } from './git/baselines';
 import { Baseline, BaselineMode } from './git/reader';
 import { MAX_CELL_CHARS, MAX_CELL_LINES } from './notebook/lineDiff';
-import { cellId, MAX_NOTEBOOK_CELLS, MAX_NOTEBOOK_CHARS, normalizeText, record, SourceCell } from './notebook/normalize';
+import { notebookCellId, MAX_NOTEBOOK_CELLS, MAX_NOTEBOOK_CHARS, normalizeText, record, SourceCell } from './notebook/normalize';
 import { Renderer } from './ui/renderer';
 
 interface Config { enabled: boolean; baseline: BaselineMode; debounceMs: number; showCellSummary: boolean }
@@ -62,6 +63,7 @@ export class Controller implements vscode.Disposable, vscode.NotebookCellStatusB
   private readonly sessions = new Map<string, Session>();
   private readonly owners = new Map<string, Session>();
   private readonly git = new GitBaselines();
+  private readonly deletedCells = new DeletedCells();
   private readonly renderer: Renderer;
   private readonly version: string;
   private readonly subscriptions: vscode.Disposable[] = [];
@@ -82,6 +84,9 @@ export class Controller implements vscode.Disposable, vscode.NotebookCellStatusB
     this.status.command = 'notebookGitGutter.showDiagnostics';
     this.subscriptions.push(
       details,
+      this.deletedCells,
+      vscode.workspace.registerTextDocumentContentProvider('notebook-git-deleted', this.deletedCells),
+      vscode.commands.registerCommand('notebookGitGutter.showDeletedCells', () => this.showDeletedCells()),
       vscode.languages.registerHoverProvider({ scheme: 'vscode-notebook-cell' }, details),
       vscode.commands.registerCommand('notebookGitGutter.showChange', (context: unknown) => details.show(context)),
       vscode.commands.registerCommand('notebookGitGutter.nextChangeCell', () => this.navigateChange(1)),
@@ -163,7 +168,7 @@ export class Controller implements vscode.Disposable, vscode.NotebookCellStatusB
     }
     const identityChanged = event.cellChanges.some(change => {
       const previous = session.sources.get(change.cell.document.uri.toString())?.cell;
-      return previous && ((change.metadata !== undefined && cellId(change.cell.metadata.id) !== previous.id) || sourceKind(change.cell) !== previous.kind);
+      return previous && ((change.metadata !== undefined && notebookCellId(change.metadata) !== previous.id) || sourceKind(change.cell) !== previous.kind);
     });
     if (identityChanged) this.queue(session, undefined, true);
   }
@@ -185,6 +190,34 @@ export class Controller implements vscode.Disposable, vscode.NotebookCellStatusB
     this.sessions.set(key, session);
     this.mapCells(session);
     this.queue(session, 0);
+  }
+  private async showDeletedCells(): Promise<void> {
+    const notebook = vscode.window.activeNotebookEditor?.notebook;
+    const session = notebook && this.sessions.get(notebook.uri.toString());
+    const analysis = session?.analysis;
+    const baseline = session?.baseline;
+    if (!session || !config(session.notebook.uri).enabled || session.pending || !analysis) {
+      void vscode.window.showInformationMessage('Open a Notebook with a completed Git comparison to view deleted cells.');
+      return;
+    }
+    if (!analysis.alignment && analysis.state === 'incomplete') {
+      const reason = analysis.reason && incompleteLabels[analysis.reason];
+      void vscode.window.showInformationMessage(reason
+        ? `Notebook Git analysis is incomplete. ${reason} Whole-cell deletions are still undetermined.`
+        : 'Notebook Git analysis is incomplete. Whole-cell deletions are still undetermined. See diagnostics.');
+      return;
+    }
+    if (baseline?.kind !== 'ready' || !analysis.alignment) {
+      void vscode.window.showInformationMessage('Open a Notebook with a completed Git comparison to view deleted cells.');
+      return;
+    }
+    const mode = config(session.notebook.uri).baseline;
+    await this.deletedCells.show({ notebook: session.notebook.uri, mode, revision: baseline.revision,
+      cells: analysis.alignment.deleted.map(index => ({ index, cell: baseline.cells[index]! })),
+      deletionsIncomplete: !analysis.alignment.complete,
+      valid: () => !this.disposed && !session.notebook.isClosed && !session.pending &&
+        this.sessions.get(session.notebook.uri.toString()) === session && session.analysis === analysis &&
+        session.baseline === baseline && config(session.notebook.uri).enabled && config(session.notebook.uri).baseline === mode });
   }
   private navigateChange(direction: 1 | -1): void {
     const editor = vscode.window.activeNotebookEditor;
@@ -236,6 +269,7 @@ export class Controller implements vscode.Disposable, vscode.NotebookCellStatusB
     for (const uri of uris) this.owners.set(uri, session);
   }
   private queue(session: Session, delay = config(session.notebook.uri).debounceMs, clear = false): void {
+    this.deletedCells.invalidate(session.notebook.uri);
     const generation = session.generation.next();
     if (session.timer) clearTimeout(session.timer);
     if (clear) {
@@ -289,7 +323,7 @@ export class Controller implements vscode.Disposable, vscode.NotebookCellStatusB
           }
           const cell = cells[i]!;
           const uri = cell.document.uri.toString();
-          const id = cellId(cell.metadata.id);
+          const id = notebookCellId(cell.metadata);
           const kind = sourceKind(cell);
           const previous = session.sources.get(uri);
           if (previous?.version === cell.document.version && previous.cell.id === id && previous.cell.kind === kind) sources.push(previous.cell);
@@ -432,6 +466,7 @@ export class Controller implements vscode.Disposable, vscode.NotebookCellStatusB
     const key = notebook.uri.toString();
     const session = this.sessions.get(key);
     if (!session) return;
+    this.deletedCells.invalidate(session.notebook.uri);
     session.generation.dispose();
     if (session.timer) clearTimeout(session.timer);
     for (const [uri, owner] of this.owners) if (owner === session) this.owners.delete(uri);

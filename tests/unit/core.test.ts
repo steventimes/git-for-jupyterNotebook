@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseNotebook } from '../../src/notebook/normalize';
+import { parseNotebook, notebookCellId } from '../../src/notebook/normalize';
+import { alignCells } from '../../src/notebook/alignment';
 import { changedText, lineDiff, MAX_TEXT_PREVIEW, textContexts } from '../../src/notebook/lineDiff';
 
 test('character previews preserve whitespace, normalize CRLF and bound work', () => {
@@ -49,6 +50,21 @@ const notebook = (source: unknown, extra = {}) => JSON.stringify({ nbformat: 4, 
 test('source arrays use join(""); source whitespace and Unicode survive', () => {
   assert.equal(parseNotebook(notebook(['  中', '文😀\r\n', '\n']))[0]?.source, '  中文😀\n\n');
   assert.equal(parseNotebook(notebook('  中文😀\n\n'))[0]?.source, '  中文😀\n\n');
+});
+test('legacy Colab IDs align Git cells with VS Code metadata while preserving ID safeguards', () => {
+  const metadata = { id: 'colab_1' };
+  const base = parseNotebook(notebook('original', { id: undefined, metadata }));
+  const live = { kind: 'code' as const, source: '完全不同', id: notebookCellId({ metadata }) };
+  const match = alignCells(base, [live]);
+  assert.equal(match.pairs[0]?.reason, 'id');
+  assert.equal(match.complete, true);
+  assert.ok(alignCells(base, [live, live]).pairs.every(pair => pair.reason !== 'id'));
+  assert.ok(alignCells(base, [{ ...live, kind: 'markdown' }]).pairs.every(pair => pair.reason !== 'id'));
+  assert.equal(parseNotebook(notebook('original', { metadata }))[0]?.id, 'one');
+  assert.equal(notebookCellId({ id: 'new-id', metadata }), 'new-id');
+  assert.equal(notebookCellId({ id: 'bad id', metadata }), 'colab_1');
+  assert.equal(notebookCellId({ metadata: { id: 123 } }), undefined);
+  assert.equal(notebookCellId({ metadata: [{ id: 'ignored' }] }), undefined);
 });
 test('invalid JSON, nbformat and source types fail explicitly', () => {
   assert.throws(() => parseNotebook('{'));

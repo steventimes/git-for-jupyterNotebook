@@ -5,8 +5,19 @@ import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { git } from '../gitFixture';
 import { setup, sleep, waitFor, replace } from './support';
 import { changePreview } from '../../src/ui/details';
+import { DeletedCells } from '../../src/ui/deletedCells';
 import type { GitExtension } from '../../types/git-api';
 import { Status } from '../../types/git-api';
+
+function overrideApi(target: object, key: string, value: unknown): () => void {
+  const descriptor = Object.getOwnPropertyDescriptor(target, key);
+  Object.defineProperty(target, key, { configurable: true, writable: true, value });
+  return () => {
+    if (descriptor) Object.defineProperty(target, key, descriptor);
+    else Reflect.deleteProperty(target, key);
+  };
+}
+
 export async function run() {
   const { root, repo, uri, notebook, api } = await setup();
   const done: string[] = [];
@@ -23,6 +34,71 @@ export async function run() {
   const state = () => api.snapshot().notebooks[0];
   const settled = async () => { await sleep(300); await waitFor(() => !state()?.pending, 'analysis settled'); };
   const original = notebook.cellAt(0).document.getText();
+  await check('stale deleted-cell previews expire per URI and disclose incomplete matching', async () => {
+    const deleted = new DeletedCells();
+    const opened: vscode.Uri[] = [];
+    const providedContent: string[] = [];
+    const staleDocument = await vscode.workspace.openTextDocument({ content: 'stale document' });
+    const freshDocument = await vscode.workspace.openTextDocument({ content: 'fresh document' });
+    let releaseStale: ((document: vscode.TextDocument) => void) | undefined;
+    let chooseFirst = true;
+    let information = '';
+    let placeholder = '';
+    let labels: string[] = [];
+    const restore: (() => void)[] = [];
+    try {
+      restore.push(overrideApi(vscode.window, 'showQuickPick',
+        async (items: readonly { label: string }[], options?: vscode.QuickPickOptions) => {
+          placeholder = options?.placeHolder ?? '';
+          labels = items.map(item => item.label);
+          return chooseFirst ? items[0] : undefined;
+        }));
+      restore.push(overrideApi(vscode.window, 'showInformationMessage', (message: string) => {
+        information = message;
+        return Promise.resolve(undefined);
+      }));
+      restore.push(overrideApi(vscode.workspace, 'openTextDocument', (previewUri: vscode.Uri) => {
+        opened.push(previewUri);
+        providedContent.push(deleted.provideTextDocumentContent(previewUri));
+        if (opened.length === 1) return new Promise<vscode.TextDocument>(resolve => { releaseStale = resolve; });
+        return Promise.resolve(freshDocument);
+      }));
+
+      const snapshot = (source: string | undefined, deletionsIncomplete: boolean, valid: () => boolean = () => true) => ({
+        notebook: uri, mode: 'HEAD' as const, revision: 'test-revision', deletionsIncomplete,
+        cells: source === undefined ? [] : [{ index: 0, cell: { kind: 'code' as const, source } }], valid,
+      });
+      let staleValid = true;
+      const stale = deleted.show(snapshot('stale source', false, () => staleValid));
+      await waitFor(() => releaseStale !== undefined, 'first virtual preview open');
+      await deleted.show(snapshot('new confirmed source', false));
+      assert.equal(opened.length, 2);
+      const freshUri = opened[1]!;
+      assert.match(providedContent[1]!, /new confirmed source/);
+      assert.match(deleted.provideTextDocumentContent(freshUri), /new confirmed source/);
+      staleValid = false;
+      releaseStale!(staleDocument);
+      await stale;
+      assert.match(deleted.provideTextDocumentContent(freshUri), /new confirmed source/,
+        'a stale open must not invalidate the newer preview for the same Notebook');
+      deleted.invalidate(uri);
+      assert.match(deleted.provideTextDocumentContent(freshUri), /Preview expired/,
+        'Notebook-wide invalidation still expires previews after source or baseline changes');
+
+      chooseFirst = false;
+      await deleted.show(snapshot(undefined, true));
+      assert.match(information, /matching is incomplete.*undetermined/i);
+      await deleted.show(snapshot('confirmed source', true));
+      assert.match(placeholder, /Only confirmed deletions are listed/);
+      assert.deepEqual(labels, ['Cell 1 (code)'], 'confirmed deletions remain selectable during incomplete matching');
+      await deleted.show(snapshot(undefined, false));
+      assert.equal(information, 'No deleted cells in the selected baseline.');
+    } finally {
+      restore.reverse().forEach(restoreApi => restoreApi());
+      deleted.dispose();
+      await vscode.window.showNotebookDocument(notebook);
+    }
+  });
   await check('unsaved edits, debounce and zero per-keystroke Git reads', async () => {
     await sleep(800); const gitCalls = api.snapshot().gitCalls; const runs = state()?.runs ?? 0;
     for (let i = 0; i < 12; i++) await replace(notebook.cellAt(0), `name = "edit ${i}"\ncount = 3\nprint(name, count)\n`);
