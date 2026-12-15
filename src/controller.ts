@@ -118,9 +118,18 @@ export class Controller implements vscode.Disposable, vscode.NotebookCellStatusB
         this.requestRender();
       }),
       vscode.workspace.onDidChangeConfiguration(event => {
-        if (event.affectsConfiguration('notebookGitGutter')) {
-          this.git.refresh();
+        if (!event.affectsConfiguration('notebookGitGutter')) return;
+        // Display-only settings keep line marks: showCellSummary only
+        // re-renders summaries, and debounceMs is read when the next edit
+        // queues analysis. Only baseline/enabled changes invalidate Git
+        // baselines and re-analyse open notebooks.
+        if (event.affectsConfiguration('notebookGitGutter.showCellSummary') ||
+          event.affectsConfiguration('notebookGitGutter.enabled')) {
           this.cellSummaryChanged.fire();
+        }
+        if (event.affectsConfiguration('notebookGitGutter.baseline') ||
+          event.affectsConfiguration('notebookGitGutter.enabled')) {
+          this.git.refresh();
         }
       }),
       this.git.onDidChange(root => this.baselineChanged(root)),
