@@ -1,7 +1,7 @@
 # Third-party notices
 
 The project license does not replace the licenses of these components. The
-project's prior MIT notice is preserved separately in [MIT-legacy.txt](MIT-legacy.txt);
+project's prior MIT notice is preserved separately in [MIT-notebook-git-gutter-contributors.txt](MIT-notebook-git-gutter-contributors.txt);
 previously granted rights remain available under its original terms.
 
 ## diff 9.0.0

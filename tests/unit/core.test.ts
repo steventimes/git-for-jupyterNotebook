@@ -51,7 +51,7 @@ test('source arrays use join(""); source whitespace and Unicode survive', () => 
   assert.equal(parseNotebook(notebook(['  中', '文😀\r\n', '\n']))[0]?.source, '  中文😀\n\n');
   assert.equal(parseNotebook(notebook('  中文😀\n\n'))[0]?.source, '  中文😀\n\n');
 });
-test('legacy Colab IDs align Git cells with VS Code metadata while preserving ID safeguards', () => {
+test('Colab metadata IDs align Git cells with VS Code metadata while preserving ID safeguards', () => {
   const metadata = { id: 'colab_1' };
   const base = parseNotebook(notebook('original', { id: undefined, metadata }));
   const live = { kind: 'code' as const, source: '完全不同', id: notebookCellId({ metadata }) };

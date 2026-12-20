@@ -2,7 +2,7 @@
 
 # Jupyter Notebook Git Marks
 
-[Get started](#get-started) · [Baselines](#choose-a-baseline) · [Settings](#settings) · [Troubleshooting](#troubleshooting) · [Limits](#compatibility-and-limits) · [简体中文](docs/README.zh-CN.md)
+[Get started](#get-started) · [Baselines](#choose-a-baseline) · [Settings](#settings) · [Troubleshooting](#troubleshooting) · [Limits](#limits) · [简体中文](docs/README.zh-CN.md)
 
 See line-level Git changes while editing `.ipynb` files in VS Code's native Jupyter Notebook editor, including changes you have not saved yet.
 
@@ -21,8 +21,6 @@ Adjacent removed and added lines form a replacement block. Its full current rang
 ## Get started
 
 Requires VS Code Desktop **1.130.0+**, Git, and the built-in Git and Notebook support. No Python environment or running Jupyter kernel is needed to calculate source changes.
-
-This README describes the source checkout. The Marketplace release may be older; check the installed version in Extensions.
 
 1. Install [Jupyter Notebook Git Marks from the Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=StevenYang0316-5274.notebook-git-gutter), or use **Extensions → … → Install from VSIX…** for a local build.
 2. Open a Git-tracked `.ipynb` in VS Code's native Notebook editor.
@@ -87,7 +85,7 @@ For a confirmed rename, **HEAD** follows the original path and **index** uses th
 
 Notebooks edited by another tool before opening are supported. Cell matching uses reliable IDs and source content, including preserved source lines. If a cell cannot be matched confidently, **analysis incomplete** means its changes have not been determined; it does not mean the cell is unchanged. Refresh can retry a computation limit, but cannot resolve genuinely ambiguous matches.
 
-## Compatibility and limits
+## Limits
 
 Supports code and Markdown source in nbformat 4 notebooks. Outputs, execution counts, and unrelated metadata do not create source marks. It does not stage, revert, or commit files.
 
@@ -113,12 +111,12 @@ Raw cells and inputs exceeding the analysis limits show an incomplete-analysis s
 | [JupyterLab Git](https://github.com/jupyterlab/jupyterlab-git) | Work with Git inside browser-based JupyterLab. This VS Code extension does not run in JupyterLab. |
 | [Jupytext](https://github.com/jupytext/jupytext) | Pair notebooks with text files for text-based workflows. Git Marks always compares the `.ipynb` baseline; it does not read a paired `.py` or `.md` as the baseline. |
 
-For development and validation commands, see [the contributor notes](docs/verification.md#构建与调试). Report problems through [GitHub Issues](https://github.com/steventimes/git-for-jupyterNotebook/issues), including the VS Code version, selected baseline, and diagnostic error code. Review diagnostics before sharing and remove any private paths or filenames. Notebook source is not needed for an initial report.
+For build and release commands, see [the contributor notes](docs/verification.md#构建与调试). Report problems through [GitHub Issues](https://github.com/steventimes/git-for-jupyterNotebook/issues), including the VS Code version, selected baseline, and diagnostic error code. Review diagnostics before sharing and remove any private paths or filenames. Notebook source is not needed for an initial report.
 
 ## License
 
-Versions 0.1.1 and later use a [source-available license](LICENSE), rather than a standard open-source license. Learning, personal and internal use, modifications, and attributed source forks are permitted. Public redistribution as an extension, including Marketplace uploads and public VSIX downloads, requires prior written permission. Do not misrepresent copied work as your own.
+This project uses a [source-available license](LICENSE), rather than a standard open-source license. Learning, personal and internal use, modifications, and attributed source forks are permitted. Public redistribution as an extension, including Marketplace uploads and public VSIX downloads, requires prior written permission. Do not misrepresent copied work as your own.
 
-Previously granted MIT rights remain valid for [the historical MIT version](LICENSES/MIT-legacy.txt); the new terms do not withdraw those permissions. [Third-party components](LICENSES/THIRD_PARTY_NOTICES.md) retain their own licenses.
+Previously granted MIT rights remain valid for [the earlier MIT-licensed version](LICENSES/MIT-notebook-git-gutter-contributors.txt); the new terms do not withdraw those permissions. [Third-party components](LICENSES/THIRD_PARTY_NOTICES.md) retain their own licenses.
 
 Official publisher: **StevenYang0316-5274**. [Source code and issue tracker](https://github.com/steventimes/git-for-jupyterNotebook).

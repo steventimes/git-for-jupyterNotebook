@@ -1,10 +1,9 @@
 **/*
 !package.json
-!CHANGELOG.md
 !README.md
 !docs/README.zh-CN.md
 !LICENSE
-!LICENSES/MIT-legacy.txt
+!LICENSES/MIT-notebook-git-contributors.txt
 !LICENSES/THIRD_PARTY_NOTICES.md
 !out/src/**
 !out/media/**
